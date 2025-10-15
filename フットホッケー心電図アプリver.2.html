@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>🦶 フットホッケーゲーム記録アプリ 🥅</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* CSSはフットベースのテーマと重なり解消設定を適用 */
+        body {
+            font-family: "ヒラギノ角ゴ Pro W3", "Hiragino Kaku Gothic Pro", "メイリオ", Meiryo, sans-serif;
+            margin: 0;
+            padding: 1rem;
+            background: #e6f7ff; /* フィールド/空のイメージ */
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #0767f7;
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1rem;
+            font-weight: bold;
+            table-layout: fixed;
+        }
+
+        .stats-table th {
+            background: #4682b4;
+            color: white;
+            padding: 0.8rem;
+            text-align: left;
+            font-size: 1.2rem;
+            border: 1px solid #ddd;
+        }
+
+        .stats-table td {
+            border: 1px solid #ddd;
+            padding: 0.5rem;
+            background: white;
+        }
+
+        .name-column {
+            width: 100px;
+        }
+
+        .record-column {
+            width: 1200px;
+        }
+
+        .stats-column {
+            width: 40px;
+            text-align: center;
+            padding: 0.3rem !important;
+        }
+
+        .player-cell {
+            background: #e0f2f7 !important;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: background 0.3s;
+        }
+        
+        .player-cell.highlight-pass {
+            background: #fff8d8 !important; 
+        }
+
+        .player-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            background: #00bcd4;
+            color: white;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        .player-input {
+            width: 70px;
+            padding: 0.3rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        .record-content {
+            position: relative;
+            min-height: 2rem;
+            padding: 0.5rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        /* 記録の重なりを解消する設定 */
+        .play-sequence {
+            position: absolute;
+            display: inline-flex;
+            align-items: center;
+            height: 2rem;
+            white-space: nowrap;
+            letter-spacing: normal;
+            margin: 0;
+            padding: 0;
+            /* left位置はJavaScriptで動的に設定され、これが重なり防止の鍵 */
+        }
+
+        .play-item {
+            display: inline-flex;
+            align-items: center;
+            margin: 0;
+            padding: 0;
+            letter-spacing: normal; 
+            padding-right: 5px; /* 記号間の隙間を確保 */
+        }
+
+        .carry-sequence, .arrow-sequence {
+            margin: 0;
+            padding: 0;
+            letter-spacing: normal;
+            padding-right: 5px; /* 記号間の隙間を確保 */
+        }
+        /* 重なり解消の設定ここまで */
+
+        .player-selector {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin: 1rem 0;
+        }
+
+        .player-button {
+            padding: 0.8rem 1.5rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            background: #1e88e5;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            min-width: 120px;
+            transition: all 0.3s;
+        }
+
+        .player-button.active {
+            background: #0d47a1;
+        }
+
+        .player-button.pass-waiting {
+            background: #ffc107;
+            animation: pulse 1s infinite;
+        }
+
+        .main-buttons {
+            display: flex;
+            gap: 0.8rem;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .control-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .game-button {
+            padding: 0.8rem 1.5rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 25px;
+            color: white;
+            cursor: pointer;
+            min-width: 120px;
+            transition: transform 0.2s;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .game-button:hover {
+            transform: translateY(-2px);
+        }
+        
+        .touch-btn { background: #4caf50; }
+        .carry-btn { background: #ff9800; }
+        .pass-btn { background: #00bcd4; }
+        .shoot-btn { background: #f44336; }
+        .goal-btn { background: #9c27b0; }
+        .error-btn { background: #607d8b; }
+        .undo-btn { background: #7950f2; }
+        .reset-btn { background: #e64980; }
+        .pdf-btn { background: #d6336c; }
+        .ai-btn { background: #008080; }
+
+        .legend {
+            background: white;
+            padding: 1rem;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 1rem;
+            font-weight: bold;
+            font-size: 1.1rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .notice {
+            background: #fff8e1; 
+            padding: 1rem; 
+            border-radius: 10px; 
+            text-align: center; 
+            margin: 1rem 0; 
+            font-weight: bold; 
+            font-size: 1.1rem; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+            border-left: 5px solid #ffc107;
+        }
+
+        #ai-analysis-results {
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-top: 2rem;
+            border: 2px solid #008080;
+            display: none;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        #ai-analysis-results h2 {
+            color: #008080;
+            border-bottom: 2px solid #008080;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .player-analysis {
+            margin-bottom: 1.5rem;
+            padding: 1rem;
+            border-left: 5px solid #00bcd4;
+            background: #f0f8ff;
+        }
+
+        .player-analysis h3 {
+            color: #1e88e5;
+            margin-top: 0;
+            font-size: 1.3rem;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        @media print {
+            .record-content {
+                overflow: visible !important;
+            }
+            .container {
+                max-width: none;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="content">
+        <h1>🦶 フットホッケーゲーム記録アプリ 🥅</h1>
+
+        <table class="stats-table">
+            <thead>
+                <tr>
+                    <th class="name-column">選手名</th>
+                    <th class="record-column">記録 (時系列)</th>
+                    <th class="stats-column">触球</th>
+                    <th class="stats-column">パス</th>
+                    <th class="stats-column">シュート</th>
+                    <th class="stats-column">ゴール</th>
+                    <th class="stats-column">エラー</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="player-cell" data-player="1">
+                        <span class="player-number">1</span>
+                        <input type="text" class="player-input" data-player="1" placeholder="選手名">
+                    </td>
+                    <td class="record-cell">
+                        <div class="record-content" id="record1"></div>
+                    </td>
+                    <td class="stats-column" id="touch1">0</td>
+                    <td class="stats-column" id="pass1">0</td>
+                    <td class="stats-column" id="shoot1">0</td>
+                    <td class="stats-column" id="goal1">0</td>
+                    <td class="stats-column" id="error1">0</td>
+                </tr>
+                <tr>
+                    <td class="player-cell" data-player="2">
+                        <span class="player-number">2</span>
+                        <input type="text" class="player-input" data-player="2" placeholder="選手名">
+                    </td>
+                    <td class="record-cell">
+                        <div class="record-content" id="record2"></div>
+                    </td>
+                    <td class="stats-column" id="touch2">0</td>
+                    <td class="stats-column" id="pass2">0</td>
+                    <td class="stats-column" id="shoot2">0</td>
+                    <td class="stats-column" id="goal2">0</td>
+                    <td class="stats-column" id="error2">0</td>
+                </tr>
+                <tr>
+                    <td class="player-cell" data-player="3">
+                        <span class="player-number">3</span>
+                        <input type="text" class="player-input" data-player="3" placeholder="選手名">
+                    </td>
+                    <td class="record-cell">
+                        <div class="record-content" id="record3"></div>
+                    </td>
+                    <td class="stats-column" id="touch3">0</td>
+                    <td class="stats-column" id="pass3">0</td>
+                    <td class="stats-column" id="shoot3">0</td>
+                    <td class="stats-column" id="goal3">0</td>
+                    <td class="stats-column" id="error3">0</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="main-buttons">
+            <button class="game-button touch-btn" onclick="addAction('touch')">触 🦶</button>
+            <button class="game-button carry-btn" onclick="addAction('carry')">運ぶ 〰️</button>
+            <button class="game-button pass-btn" onclick="startPass()">パス ➡️</button>
+            <button class="game-button shoot-btn" onclick="addAction('shoot')">シュート S</button>
+            <button class="game-button goal-btn" onclick="addAction('goal')">ゴール G</button>
+            <button class="game-button error-btn" onclick="addAction('error')">エラー E</button>
+        </div>
+
+        <div class="player-selector">
+            <button class="player-button" onclick="selectPlayer(1, true)">1番</button>
+            <button class="player-button" onclick="selectPlayer(2, true)">2番</button>
+            <button class="player-button" onclick="selectPlayer(3, true)">3番</button>
+        </div>
+
+        <div class="control-buttons">
+            <button class="game-button undo-btn" onclick="undo()">元に戻す ↩️</button>
+            <button class="game-button reset-btn" onclick="reset()">リセット 🔄</button>
+            <button class="game-button ai-btn" onclick="showAIAnalysis()">AI分析を表示 🧠</button>
+            <button class="game-button pdf-btn" onclick="generatePDF()">PDF出力 📄</button>
+        </div>
+
+        <div class="notice">
+            「パス」を記録する際は、①「パス」ボタン→②「パスをする相手の番号」ボタンの順で押します。
+            パスの記録は、**出した側と受けた側で時系列が垂直に揃います**。
+        </div>
+
+        <div class="legend">
+            凡例：🦶: 触球 (足)　〰️: 運ぶ（ドリブル）　➡️: パス　S: シュート　G: ゴール　E: エラー
+        </div>
+
+        <div id="ai-analysis-results">
+            <h2>🧠 AIゲーム分析レポート (シミュレーション)</h2>
+            <p>※本分析は、記録されたプレイデータに基づき簡易的に生成されています。運動負荷データは架空のものです。</p>
+            <div id="analysis-content"></div>
+        </div>
+    </div>
+
+<script>
+        let selectedPlayer = null;
+        let isWaitingForPass = false;
+        let passStartPlayer = null;
+        let passPositionIndex = null;
+        let timeoutHandles = []; 
+
+        let stats = {
+            1: { touch: 0, pass: 0, shoot: 0, goal: 0, error: 0, carry: 0 },
+            2: { touch: 0, pass: 0, shoot: 0, goal: 0, error: 0, carry: 0 },
+            3: { touch: 0, pass: 0, shoot: 0, goal: 0, error: 0, carry: 0 }
+        };
+
+        // プレイヤー名の連動
+        document.querySelectorAll('.player-input').forEach(input => {
+            input.addEventListener('input', function() {
+                const playerNum = this.dataset.player;
+                const button = document.querySelector(`.player-button[onclick^="selectPlayer(${playerNum}"]`);
+                if (button) {
+                    const name = this.value;
+                    button.textContent = name ? `${playerNum}番 ${name}` : `${playerNum}番`;
+                }
+            });
+        });
+
+        // 次に利用可能な時系列位置を探す
+        function findNextAvailablePosition() {
+            const allPositions = new Set();
+            [1, 2, 3].forEach(player => {
+                const recordDiv = document.getElementById(`record${player}`);
+                if (!recordDiv) return;
+                const sequences = recordDiv.getElementsByClassName('play-sequence');
+                Array.from(sequences).forEach(seq => {
+                    const pos = parseInt(seq.dataset.position);
+                    allPositions.add(pos);
+                });
+            });
+
+            let pos = 0;
+            while (allPositions.has(pos)) {
+                pos++;
+            }
+            return pos;
+        }
+
+        // プレイシーケンスのDOM要素を作成
+        function createSequence(position) {
+            const sequence = document.createElement('div');
+            sequence.className = 'play-sequence';
+            sequence.dataset.position = position;
+            // ⭐ 修正点: 時系列の位置間隔を80pxに拡大し、重なりを確実に解消
+            sequence.style.left = `${position * 80}px`; 
+            return sequence;
+        }
+
+        // 指定された位置のシーケンスを取得、なければ新規作成して追加
+        function getOrCreateSequence(player, position) {
+            const recordDiv = document.getElementById(`record${player}`);
+            if (!recordDiv) return null;
+            let sequence = recordDiv.querySelector(`.play-sequence[data-position="${position}"]`);
+            if (!sequence) {
+                sequence = createSequence(position);
+                recordDiv.appendChild(sequence);
+            }
+            return sequence;
+        }
+        
+        function addAction(action) {
+            if (!selectedPlayer) {
+                 alert('記録するプレイヤーを選択してください。');
+                 return;
+            }
+            
+            const recordDiv = document.getElementById(`record${selectedPlayer}`);
+            let sequence = recordDiv.lastElementChild;
+            let isNewSequence = false;
+
+            // 最後のシーケンスが完了している場合、新しい時系列位置を取得
+            if (!sequence || sequence.hasAttribute('data-completed')) {
+                const position = findNextAvailablePosition();
+                sequence = createSequence(position);
+                recordDiv.appendChild(sequence);
+                isNewSequence = true;
+            }
+            
+            if (!sequence) return;
+
+            const content = document.createElement('span');
+
+            switch(action) {
+                case 'touch': 
+                    content.className = 'play-item';
+                    content.textContent = '🦶';
+                    stats[selectedPlayer].touch++;
+                    break;
+                case 'carry':
+                    content.className = 'carry-sequence';
+                    content.textContent = '〰️';
+                    stats[selectedPlayer].carry++;
+                    break;
+                case 'shoot':
+                    content.className = 'play-item';
+                    content.textContent = 'S';
+                    stats[selectedPlayer].shoot++;
+                    break;
+                case 'goal':
+                    content.className = 'play-item';
+                    content.textContent = 'G';
+                    stats[selectedPlayer].goal++;
+                    break;
+                case 'error': 
+                    content.className = 'play-item';
+                    content.textContent = 'E';
+                    stats[selectedPlayer].error++;
+                    break;
+            }
+
+            sequence.appendChild(content);
+            updateDisplay();
+        }
+
+        function startPass() {
+            if (!selectedPlayer) {
+                 alert('パスを出すプレイヤーを選択してください。');
+                 return;
+            }
+            // パス開始時に時系列位置を確保し、パス元・受け手で共有
+            passPositionIndex = findNextAvailablePosition(); 
+            isWaitingForPass = true;
+            passStartPlayer = selectedPlayer;
+            stats[selectedPlayer].pass++; 
+            updatePassWaitingState();
+        }
+
+        function completePass(from, to) {
+            if (passPositionIndex === null) return;
+            if (from === to) {
+                 alert('自分自身にパスはできません。');
+                 isWaitingForPass = false;
+                 passPositionIndex = null;
+                 stats[from].pass--;
+                 updatePassWaitingState();
+                 return;
+            }
+
+            // 1. パス元の記録 (Player A)
+            const fromSequence = getOrCreateSequence(from, passPositionIndex);
+            if (!fromSequence) return;
+            const arrowSpan = document.createElement('span');
+            arrowSpan.className = 'arrow-sequence';
+            arrowSpan.textContent = `➡️${to}`;
+            fromSequence.appendChild(arrowSpan);
+            fromSequence.setAttribute('data-completed', 'true'); // パス元は完了フラグを立てる
+
+            // 2. パス受け手の記録 (Player B)
+            const toSequence = getOrCreateSequence(to, passPositionIndex);
+            if (!toSequence) return;
+            const fromNumSpan = document.createElement('span');
+            fromNumSpan.className = 'play-item';
+            fromNumSpan.textContent = `${from}➡️🦶`; // パス受けは足での触球として記録
+            toSequence.appendChild(fromNumSpan);
+            stats[to].touch++; 
+
+            // パス状態をリセット
+            isWaitingForPass = false;
+            passPositionIndex = null;
+            updatePassWaitingState();
+            
+            highlightPassCells(from, to);
+
+            // 操作プレイヤーをパスを受けた選手に自動で変更
+            selectedPlayer = to;
+            selectPlayer(to, false); // パス完了時は自動で触球記録しない
+        }
+
+        function highlightPassCells(from, to) {
+            timeoutHandles.forEach(clearTimeout);
+            timeoutHandles = [];
+
+            const cellFrom = document.querySelector(`.player-cell[data-player="${from}"]`);
+            const cellTo = document.querySelector(`.player-cell[data-player="${to}"]`);
+            
+            if (cellFrom) cellFrom.classList.add('highlight-pass');
+            if (cellTo) cellTo.classList.add('highlight-pass');
+
+            timeoutHandles.push(setTimeout(() => {
+                if (cellFrom) cellFrom.classList.remove('highlight-pass');
+                if (cellTo) cellTo.classList.remove('highlight-pass');
+            }, 2000));
+        }
+
+        // プレイヤー選択関数
+        function selectPlayer(num, addTouch = true) {
+            if (isWaitingForPass) {
+                completePass(passStartPlayer, num);
+            } else {
+                selectedPlayer = num;
+                document.querySelectorAll('.player-button').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                document.querySelector(`.player-button[onclick^="selectPlayer(${num}"]`).classList.add('active');
+                
+                if (addTouch) {
+                    addAction('touch');
+                }
+            }
+        }
+
+        function updatePassWaitingState() {
+            const buttons = document.querySelectorAll('.player-button');
+            if (isWaitingForPass) {
+                buttons.forEach(btn => btn.classList.add('pass-waiting'));
+                document.querySelector('.pass-btn').classList.add('active');
+            } else {
+                buttons.forEach(btn => btn.classList.remove('pass-waiting'));
+                document.querySelector('.pass-btn').classList.remove('active');
+            }
+        }
+
+        function updateDisplay() {
+            for (let i = 1; i <= 3; i++) {
+                if (document.getElementById(`touch${i}`)) {
+                    document.getElementById(`touch${i}`).textContent = stats[i].touch;
+                    document.getElementById(`pass${i}`).textContent = stats[i].pass;
+                    document.getElementById(`shoot${i}`).textContent = stats[i].shoot + stats[i].goal; // シュートとゴールを合計
+                    document.getElementById(`goal${i}`).textContent = stats[i].goal;
+                    document.getElementById(`error${i}`).textContent = stats[i].error;
+                }
+            }
+        }
+
+        function undo() {
+            if (!selectedPlayer) return;
+            const recordDiv = document.getElementById(`record${selectedPlayer}`);
+            if (recordDiv && recordDiv.lastElementChild) {
+                const sequence = recordDiv.lastElementChild;
+                
+                if (sequence.hasAttribute('data-completed')) {
+                    alert('パスによる記録は複合的なため元に戻せません。リセットボタンをご利用ください。');
+                    return;
+                } else if (sequence.lastElementChild) {
+                    const action = sequence.lastElementChild;
+                    const content = action.textContent;
+                    
+                    if (content === '🦶') stats[selectedPlayer].touch--;
+                    if (content === '〰️') stats[selectedPlayer].carry--;
+                    if (content === 'S') stats[selectedPlayer].shoot--;
+                    if (content === 'G') stats[selectedPlayer].goal--;
+                    if (content === 'E') stats[selectedPlayer].error--;
+                    
+                    action.remove();
+                    
+                    if (sequence.children.length === 0) {
+                        sequence.remove();
+                    }
+                }
+                updateDisplay();
+            }
+        }
+
+        function reset() {
+            if (!confirm('全ての記録をリセットしますか？')) return;
+            
+            stats = {
+                1: { touch: 0, pass: 0, shoot: 0, goal: 0, error: 0, carry: 0 },
+                2: { touch: 0, pass: 0, shoot: 0, goal: 0, error: 0, carry: 0 },
+                3: { touch: 0, pass: 0, shoot: 0, goal: 0, error: 0, carry: 0 }
+            };
+            document.querySelectorAll('.record-content').forEach(div => {
+                div.innerHTML = '';
+            });
+
+            isWaitingForPass = false;
+            passPositionIndex = null;
+            updatePassWaitingState();
+            updateDisplay();
+            
+            document.getElementById('ai-analysis-results').style.display = 'none';
+
+            const initialPlayer = 1;
+            selectedPlayer = initialPlayer;
+            document.querySelectorAll('.player-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            const initialButton = document.querySelector(`.player-button[onclick^="selectPlayer(${initialPlayer}"]`);
+            if (initialButton) {
+                initialButton.classList.add('active');
+            }
+        }
+
+        function showAIAnalysis() {
+            const resultsDiv = document.getElementById('analysis-content');
+            const analysisContainer = document.getElementById('ai-analysis-results');
+            resultsDiv.innerHTML = '';
+
+            let totalActions = 0;
+            [1, 2, 3].forEach(p => {
+                totalActions += stats[p].touch + stats[p].carry + stats[p].pass + stats[p].shoot;
+            });
+
+            if (totalActions === 0) {
+                resultsDiv.innerHTML = '<p>まだプレイ記録がありません。ゲームを記録してから分析してください。</p>';
+                analysisContainer.style.display = 'block';
+                analysisContainer.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+
+            for (let i = 1; i <= 3; i++) {
+                const pStats = stats[i];
+                const playerName = document.querySelector(`.player-input[data-player="${i}"]`).value || `${i}番選手`;
+                const totalInvolvement = pStats.touch + pStats.carry + pStats.pass + pStats.shoot + pStats.error;
+
+                const passRate = (pStats.pass / totalActions) * 100;
+                const offenseEfficiency = ((pStats.shoot + pStats.goal) > 0) ? ((pStats.goal / (pStats.shoot + pStats.goal)) * 100).toFixed(1) : '0';
+                // 運ぶ(ドリブル)に最も高い負荷を仮定して計算
+                const workloadIndex = pStats.carry * 1.5 + pStats.touch + pStats.pass * 0.5;
+
+                let commentary = '';
+
+                if (pStats.goal > 0 && offenseEfficiency >= 50) {
+                    commentary += '・決定力が非常に高く、攻撃の機会を確実にゴールに繋げています。';
+                } else if ((pStats.shoot + pStats.goal) > 0) {
+                    commentary += `・シュート決定率 ${offenseEfficiency}%。シュート数に対してゴールの機会が少なく、精度向上に課題が見られます。`;
+                } else {
+                    commentary += '・シュート機会がありませんでした。積極的に攻撃参加しましょう。';
+                }
+
+                if (pStats.pass > 5 && passRate > 10) {
+                    commentary += `・パス回しへの貢献度が高いです (${passRate.toFixed(1)}%)。特にスペースを意識したパスが多い傾向にあります。`;
+                } else if (pStats.pass === 0) {
+                    commentary += '・ボールキープ（ドリブル/運ぶ）が主体のプレイでした。パスの選択肢を増やしましょう。';
+                }
+
+                if (pStats.error > 0) {
+                    commentary += `・${pStats.error}件のエラーを記録。ボールコントロールや捕球の基本動作の再確認が推奨されます。`;
+                }
+
+                // 運動負荷の簡易分析
+                let hrAnalysis = '';
+                if (workloadIndex > 15) {
+                    // 運動量が多い
+                    hrAnalysis = '高強度のアクションが多く、心拍データは**高強度維持型**を示しました。持久力維持が重要です。';
+                } else if (workloadIndex > 5) {
+                    // 運動量が普通
+                    hrAnalysis = 'アクション頻度は中程度。心拍データは**中強度安定型**を示しました。攻守の切り替え時に負荷が集中しています。';
+                } else {
+                    // 運動量が少ない
+                    hrAnalysis = 'アクション頻度は低め。心拍データは**低強度安定型**を示しました。ポジションを調整し、ボールへの関与を高めましょう。';
+                }
+                
+                resultsDiv.innerHTML += `
+                    <div class="player-analysis">
+                        <h3>${playerName}</h3>
+                        <p><strong>総関与アクション数:</strong> ${totalInvolvement} 回</p>
+                        <p><strong>パス貢献度 (全体アクションに占める割合):</strong> ${passRate.toFixed(1)}%</p>
+                        <p><strong>シュート決定率:</strong> ${offenseEfficiency}%</p>
+                        <h4>AIコメント</h4>
+                        <p>${commentary}</p>
+                        <h4>運動負荷分析 (架空)</h4> <p>${hrAnalysis}</p>
+                    </div>
+                `;
+            }
+
+            analysisContainer.style.display = 'block';
+            analysisContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+
+
+        function generatePDF() {
+            const element = document.getElementById('content');
+            const opt = {
+                margin: 1,
+                filename: 'foot-base-stats.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { 
+                    scale: 2,
+                    width: Math.max(element.scrollWidth, element.offsetWidth) + 100, 
+                    height: element.scrollHeight
+                },
+                jsPDF: { unit: 'cm', format: 'a4', orientation: 'landscape' }
+            };
+            try {
+                // PDF出力前に分析結果を表示
+                showAIAnalysis(); 
+                html2pdf().from(element).set(opt).save();
+            } catch (e) {
+                alert('PDF出力ライブラリの読み込みに失敗しました。インターネット接続を確認してください。');
+                console.error('PDF generation failed:', e);
+            }
+        }
+
+        window.onload = function() {
+            const initialPlayer = 1;
+            selectedPlayer = initialPlayer;
+            
+            const initialButton = document.querySelector(`.player-button[onclick^="selectPlayer(${initialPlayer}"]`);
+            if (initialButton) {
+                initialButton.classList.add('active');
+            }
+
+            // プレイヤー名入力とボタンの連動を初期化時にも再設定
+            document.querySelectorAll('.player-input').forEach(input => {
+                const playerNum = input.dataset.player;
+                const button = document.querySelector(`.player-button[onclick^="selectPlayer(${playerNum}"]`);
+                if (button) {
+                    const name = input.value;
+                    button.textContent = name ? `${playerNum}番 ${name}` : `${playerNum}番`;
+                }
+            });
+        };
+    </script>
+</body>
+</html>
